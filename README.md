@@ -11,12 +11,16 @@ This digital forensics project simulated investigating a ransomware infection on
 
 ---
 
-# 📋 Executive Summary
-Analysis of the disk image that I was provided revealed a **CryptoLocker (TeslaCrypt)** ransomware infection. The initial compromise likely occurred via a drive-by download or malicious email attachment triggered by the local `backup` user. The malware established persistence via a startup shortcut (`CryptoLocker.lnk`) and executed its payload (`svergqi.exe`) after a system reboot. File encryption officially began on **July 25, 2024, at 9:54:02 AM PDT**. Based on the timeline, this appears to be an inadvertent infection rather than an intentional insider threat.
+## 📋 Executive Summary
+Analysis of the disk image that I was provided revealed a **CryptoLocker (TeslaCrypt)** ransomware infection. The initial compromise likely occurred via a drive-by download or malicious email attachment triggered by the local `backup` user. File encryption officially began on **July 25, 2024, at 9:54:02 AM PDT**. 
+
+Based on the timeline, this appears to be an inadvertent infection rather than an intentional insider threat.
+
+The malware established persistence, then executed its payload (`svergqi.exe`) after a system reboot via a user-initiated Desktop shortcut interaction (`CryptoLocker.lnk`). The description of the shortcut read "!!!Decrypt your files!!!". The `backup` user was logged in for only three minutes during their first session, and everything in the Autopsy timeline appeared to be related to Windows setup and updates, except for the likely automated browser history. The malware was already present at startup during the user's second session. On the assumption that the `backup` user is the same person logging in both times, it seems unlikely they would have waited thirty minutes to infect the system by using a Desktop shortcut if they were purposefully attempting to do so.
 
 ---
 
-# 🛑 Indicators of Compromise (IOCs)
+## 🛑 Indicators of Compromise (IOCs)
 
 * **Malware Hash (SHA-256)**: `3372c1edab46837f1e973164fa2d726c5c5e17bcb888828ccd7c4dfcc234a370`
 * **Malware Executable**: `svergqi.exe`
@@ -27,32 +31,35 @@ Analysis of the disk image that I was provided revealed a **CryptoLocker (TeslaC
 
 ---
 
-# ⏱️ Investigation Timeline (July 25, 2024)
+## ⏱️ Investigation Timeline (July 25, 2024)
 
 * **09:24:56 AM**: The local `backup` user logged onto the system successfully.
 * **09:25:06 AM**: Hundreds of random, suspicious URLs were simultaneously logged in the Web History. (This suggests a malicious website redirection or an exploit kit was triggered).
+
+![Suspicious web history](screenshots/web.history.png)
+
 * **09:27:47 AM**: The system initiated a shutdown/reboot sequence.
 * **09:53:31 AM**: The system was started again.
-* **09:53:32 AM**: The `CryptoLocker.lnk` file was confirmed present at startup, proving the malware had established persistence. This was verified via the BootCKCL.etl boot log.
+* **09:53:32 AM**: The `CryptoLocker.lnk` file was confirmed present at startup, proving the malware had established persistence. This was verified via the `BootCKCL.etl` boot log.
 
-        [Insert screenshot of BootCKCL.etl showing CryptoLocker.lnk here]
+![BookCKCL.etl log](screenshots/bootckcl.png)
 
-    09:53:45 AM: The backup user logged back into the system locally.
+* **09:53:45 AM**: The `backup` user logged back into the system locally.
+* **09:54:01 AM** (Ransomware Execution Time): The `CryptoLocker.lnk` shortcut executed, launching the `svergqi.exe` payload from the `AppData\Roaming` folder.
 
-    09:54:01 AM: (Ransomware Execution Time): The CryptoLocker.lnk shortcut executed, launching the svergqi.exe payload from the AppData\Roaming folder.
+![Cryptolocker.lnk Execution](screenshots/cryptolocker.execution.png)
 
-        [Insert screenshot of Autopsy Timeline showing 09:54:01 execution here]
+* **09:54:02 AM**: The encryption process began. Video, audio, and picture files were observed in the timeline receiving `.ecc` file extensions.
 
-    09:54:02 AM: The encryption process began. Video, audio, and picture files were observed in the timeline receiving .ecc file extensions.
+ ![File encryption process](screenshots/file.encryptions.png)
 
-        [Insert screenshot of Timeline showing .ecc files here]
+* **09:54:05 AM**: The ransom notes (`log.html`) and the executable's change times were updated in the file system, listing the encrypted files. Examining the "extracted text" of `svergqi.exe` in Autopsy shows some of the external IPs that it attempts to contact.
 
-    09:54:05 AM: The ransom notes (log.html) and the executable's change times were updated in the file system, listing the encrypted files and contacting external IPs.
+***(Note: A QEMU tablet USB device was attached at 09:53:35 AM, but this simply indicated the environment was a virtual machine and was ruled out as the infection vector.)***
 
-(Note: A QEMU tablet USB device was attached at 09:53:35 AM, but this simply indicated the environment was a virtual machine and was ruled out as the infection vector.)
 ---
 
-# 🛡️ Remediation & Recommendations
+## 🛡️ Remediation & Recommendations
 
 To contain the threat and prevent future incidents, I recommended the following actions:
 1. **Containment**: Immediately isolate the legacy system from the local network and re-image it from a known-good backup.
